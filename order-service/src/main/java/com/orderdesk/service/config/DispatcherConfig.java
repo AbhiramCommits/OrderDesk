@@ -1,7 +1,7 @@
 package com.orderdesk.service.config;
 
 import com.orderdesk.service.order.OrderDispatcher;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,7 +13,7 @@ public class DispatcherConfig {
      * move through the persisted state machine; nothing is sent anywhere.
      */
     @Bean
-    @ConditionalOnMissingBean(OrderDispatcher.class)
+    @ConditionalOnProperty(name = "orderdesk.fix.enabled", havingValue = "false")
     public OrderDispatcher noopOrderDispatcher() {
         return new OrderDispatcher() {
             @Override

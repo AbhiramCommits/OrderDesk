@@ -102,7 +102,7 @@ public class OrderService {
         }
         Order persisted = persistTransition(order, submitted.order(), actor, "SUBMIT",
                 Map.of("actor", actor));
-        publish(persisted, "ORDER");
+        events.publishEvent(OrderChangedEvent.order(persisted));
 
         try {
             dispatcher.dispatch(persisted, request.limitPrice());
@@ -129,7 +129,7 @@ public class OrderService {
         }
         Order persisted = persistTransition(current, result.order(), actor, "CANCEL_REQUEST",
                 Map.of("reason", "user requested cancel"));
-        publish(persisted, "ORDER");
+        events.publishEvent(OrderChangedEvent.order(persisted));
         try {
             dispatcher.cancel(persisted);
         } catch (RuntimeException e) {
@@ -155,7 +155,7 @@ public class OrderService {
         }
         Order persisted = persistTransition(current, result.order(), actor, "CANCEL_REQUEST",
                 Map.of("reason", "cancel requested"));
-        publish(persisted, "ORDER");
+        events.publishEvent(OrderChangedEvent.order(persisted));
         dispatcher.cancel(persisted);
         return persisted;
     }
@@ -185,7 +185,7 @@ public class OrderService {
         detail.put("newQty", qty);
         detail.put("newLimitPrice", px);
         Order persisted = persistTransition(current, result.order(), actor, "REPLACE_REQUEST", detail);
-        publish(persisted, "ORDER");
+        events.publishEvent(OrderChangedEvent.order(persisted));
         try {
             dispatcher.replace(persisted, qty, px);
         } catch (RuntimeException e) {
@@ -231,7 +231,7 @@ public class OrderService {
         if (report.execType() == ExecType.PARTIAL_FILL || report.execType() == ExecType.FILL) {
             positions.applyExecution(persisted, report.lastQty(), report.lastPx());
         }
-        publish(persisted, "EXECUTION");
+        events.publishEvent(OrderChangedEvent.execution(persisted, report.execType()));
         return persisted;
     }
 
@@ -292,9 +292,5 @@ public class OrderService {
             detail.put("text", report.text());
         }
         return detail;
-    }
-
-    private void publish(Order order, String kind) {
-        events.publishEvent(new OrderChangedEvent(kind, order, Instant.now()));
     }
 }

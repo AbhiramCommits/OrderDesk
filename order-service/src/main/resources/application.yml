@@ -43,8 +43,35 @@ orderdesk:
   data-dir: ${ORDERDESK_DATA_DIR:./data}
   fix:
     enabled: ${ORDERDESK_FIX_ENABLED:true}
-    acceptor-config: ${ORDERDESK_FIX_ACCEPTOR_CONFIG:classpath:fix/acceptor.cfg}
-    venue-config: ${ORDERDESK_FIX_VENUE_CONFIG:classpath:fix/venues.cfg}
+    acceptor-port: ${ORDERDESK_FIX_PORT:9876}
+    client-sessions:
+      - CLIENT1
+      - CLIENT2
+    venues:
+      - id: VENUE-A
+        host: localhost
+        port: 9901
+        base-price: 100.00
+        price-offset-bps: 0
+        latency-micros: 12000
+        reject-rate: 0.02
+        capacity: 400
+      - id: VENUE-B
+        host: localhost
+        port: 9902
+        base-price: 100.00
+        price-offset-bps: 3
+        latency-micros: 6000
+        reject-rate: 0.03
+        capacity: 300
+      - id: VENUE-C
+        host: localhost
+        port: 9903
+        base-price: 100.00
+        price-offset-bps: -2
+        latency-micros: 25000
+        reject-rate: 0.08
+        capacity: 200
   risk:
     reference-prices: ${ORDERDESK_REFERENCE_PRICES:}
     duplicate-window-seconds: 5

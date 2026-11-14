@@ -1,0 +1,30 @@
+# Simulated FIX 4.4 venues. Each venue advertises a price offset, latency,
+# fill/reject behaviour and capacity so routing decisions matter.
+venues:
+  - id: VENUE-A
+    port: 9901
+    basePrice: 100.00
+    priceOffsetBps: 0
+    ackLatencyMs: 12
+    fillProbability: 0.95
+    partialFillProbability: 0.35
+    rejectRate: 0.02
+    capacity: 400
+  - id: VENUE-B
+    port: 9902
+    basePrice: 100.00
+    priceOffsetBps: 3
+    ackLatencyMs: 6
+    fillProbability: 0.92
+    partialFillProbability: 0.30
+    rejectRate: 0.03
+    capacity: 300
+  - id: VENUE-C
+    port: 9903
+    basePrice: 100.00
+    priceOffsetBps: -2
+    ackLatencyMs: 25
+    fillProbability: 0.88
+    partialFillProbability: 0.50
+    rejectRate: 0.08
+    capacity: 200
