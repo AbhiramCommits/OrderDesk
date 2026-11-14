@@ -1,21 +1,23 @@
 package com.orderdesk.service.fix;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
 
 import com.orderdesk.core.domain.Order;
-import com.orderdesk.core.domain.Side;
+import com.orderdesk.core.routing.ChildOrderSlice;
+import com.orderdesk.core.routing.SmartOrderRouter;
 import com.orderdesk.service.config.OrderDeskProperties;
 import com.orderdesk.service.order.OrderDispatcher;
+import com.orderdesk.service.routing.ChildOrderTracker;
+import com.orderdesk.service.routing.VenueCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * FIX-backed order dispatcher. Step 3 routes each order to the venue with the
- * best quoted price; step 4 replaces this with capacity-aware child slicing.
+ * FIX-backed order dispatcher: the smart router turns the parent order into
+ * capacity-aware child slices across the simulated venues.
  */
 @Component
 @ConditionalOnProperty(name = "orderdesk.fix.enabled", havingValue = "true", matchIfMissing = true)
@@ -25,32 +27,37 @@ public class FixOrderDispatcher implements OrderDispatcher {
 
     private final FixVenueClient client;
     private final OrderDeskProperties properties;
+    private final SmartOrderRouter router;
+    private final VenueCatalog catalog;
+    private final ChildOrderTracker tracker;
 
-    public FixOrderDispatcher(FixVenueClient client, OrderDeskProperties properties) {
+    public FixOrderDispatcher(FixVenueClient client, OrderDeskProperties properties, SmartOrderRouter router,
+                              VenueCatalog catalog, ChildOrderTracker tracker) {
         this.client = client;
         this.properties = properties;
+        this.router = router;
+        this.catalog = catalog;
+        this.tracker = tracker;
     }
 
     @Override
     public void dispatch(Order order, BigDecimal limitPrice) {
-        OrderDeskProperties.Venue venue = bestVenue(order.side());
-        if (venue == null) {
-            log.warn("no venue configured for order {}", order.clientOrderId());
+        List<ChildOrderSlice> slices = router.route(order, order.qty(), limitPrice, catalog.snapshots(),
+                properties.getRouter().getMaxChildOrders());
+        if (slices.isEmpty()) {
+            log.warn("no venue crosses {} for order {} - left pending", limitPrice, order.clientOrderId());
             return;
         }
-        String childId = client.nextChildId(order.id(), venue.getId());
-        client.sendNew(venue.getId(), order, childId, limitPrice);
-        log.info("routed order {} to {} as child {}", order.clientOrderId(), venue.getId(), childId);
-    }
-
-    private OrderDeskProperties.Venue bestVenue(Side side) {
-        List<OrderDeskProperties.Venue> venues = properties.getFix().getVenues();
-        if (venues.isEmpty()) {
-            return null;
+        for (ChildOrderSlice slice : slices) {
+            String childId = client.nextChildId(order.id(), slice.venueId());
+            BigDecimal childLimit = limitPrice != null ? limitPrice : slice.price();
+            boolean sent = client.sendNew(slice.venueId(), order, childId, childLimit, slice.qty());
+            if (sent) {
+                tracker.add(order.id(), slice.venueId(), slice.qty());
+            }
         }
-        Comparator<OrderDeskProperties.Venue> byPrice = Comparator.comparing(OrderDeskProperties.Venue::getBasePrice);
-        return side == Side.BUY ? venues.stream().min(byPrice).orElse(null)
-                : venues.stream().max(byPrice).orElse(null);
+        log.info("routed order {} qty={} as {}", order.clientOrderId(), order.qty(),
+                slices.stream().map(s -> s.venueId() + ":" + s.qty().stripTrailingZeros().toPlainString()).toList());
     }
 
     @Override

@@ -42,6 +42,7 @@ class OrderIdempotencyIntegrationTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("orderdesk.fix.enabled", () -> "false");
+        registry.add("orderdesk.risk.reference-prices", () -> "AAPL:187.25");
     }
 
     @Autowired
@@ -142,7 +143,9 @@ class OrderIdempotencyIntegrationTest {
     @Test
     void recoveryRebuildsIndexAndCountsLiveOrders() {
         orderService.handleNew(request("CO-REC-1"), null, "ui:trader");
-        Order filled = orderService.handleNew(request("CO-REC-2"), null, "ui:trader");
+        Order filled = orderService.handleNew(new OrderRequest("CO-REC-2", "ACC-1", "AAPL", Side.BUY,
+                OrderType.LIMIT, TimeInForce.DAY, new BigDecimal("200"), new BigDecimal("187.25")),
+                null, "ui:trader");
         orderService.applyExecutionReport(com.orderdesk.core.domain.ExecutionReport.ack(filled.id(), "VENUE-A",
                 "EXEC-R-ACK"), "FIX:VENUE-A");
 
@@ -184,6 +187,6 @@ class OrderIdempotencyIntegrationTest {
         assertThat(orders.listNonTerminal()).isEmpty();
         assertThat(audit.count()).isZero();
         assertThat(positions.count()).isZero();
-        assertThat(jdbc.queryForList("SELECT * FROM risk_limits", Map.class)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM risk_limits", Long.class)).isEqualTo(2);
     }
 }

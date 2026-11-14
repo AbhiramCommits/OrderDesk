@@ -28,3 +28,6 @@ venues:
     partialFillProbability: 0.50
     rejectRate: 0.08
     capacity: 200
+    # C is the slow, cheap venue: fills are deliberately delayed so the blotter
+    # can demonstrate amend/cancel against a genuinely working order.
+    fillDelayMs: 400

@@ -14,12 +14,14 @@ import com.orderdesk.core.domain.OrderEvent;
 import com.orderdesk.core.domain.OrderRequest;
 import com.orderdesk.core.domain.OrderState;
 import com.orderdesk.core.domain.TransitionResult;
+import com.orderdesk.core.risk.RiskEngine;
 import com.orderdesk.core.statemachine.OrderStateMachine;
 import com.orderdesk.service.persistence.AuditRepository;
 import com.orderdesk.service.persistence.ExecutionRepository;
 import com.orderdesk.service.persistence.IdempotencyGuard;
 import com.orderdesk.service.persistence.OrderRepository;
 import com.orderdesk.service.position.PositionService;
+import com.orderdesk.service.risk.RiskService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -47,10 +49,12 @@ public class OrderService {
     private final WorkingOrderIndex index;
     private final OrderDispatcher dispatcher;
     private final ApplicationEventPublisher events;
+    private final RiskService riskService;
 
     public OrderService(OrderRepository orders, ExecutionRepository executions, AuditRepository audit,
                         IdempotencyGuard idempotency, OrderStateMachine stateMachine, PositionService positions,
-                        WorkingOrderIndex index, OrderDispatcher dispatcher, ApplicationEventPublisher events) {
+                        WorkingOrderIndex index, OrderDispatcher dispatcher, ApplicationEventPublisher events,
+                        RiskService riskService) {
         this.orders = orders;
         this.executions = executions;
         this.audit = audit;
@@ -60,6 +64,7 @@ public class OrderService {
         this.index = index;
         this.dispatcher = dispatcher;
         this.events = events;
+        this.riskService = riskService;
     }
 
     @Transactional
@@ -95,6 +100,19 @@ public class OrderService {
         createDetail.put("orderType", order.orderType().name());
         createDetail.put("limitPrice", order.limitPrice());
         audit.append(order.id(), actor, "NEW", null, OrderState.NEW.name(), createDetail);
+
+        RiskEngine.RiskDecision risk = riskService.evaluate(request);
+        if (!risk.accepted()) {
+            TransitionResult rejected = stateMachine.apply(order, OrderEvent.reject(risk.rejectText(), null));
+            if (!rejected.applied()) {
+                throw new OrderRejectedException(rejected.reason());
+            }
+            Order persistedReject = persistTransition(order, rejected.order(), actor, "RISK_REJECT",
+                    Map.of("reason", risk.reject().reason().name(), "text", risk.rejectText(),
+                            "check", risk.failedCheck() == null ? "unknown" : risk.failedCheck()));
+            events.publishEvent(OrderChangedEvent.riskReject(persistedReject, risk.rejectText()));
+            return persistedReject;
+        }
 
         TransitionResult submitted = stateMachine.apply(order, OrderEvent.submit());
         if (!submitted.applied()) {
@@ -177,6 +195,14 @@ public class OrderService {
     private Order doReplace(Order current, BigDecimal newQty, BigDecimal newLimitPrice, String actor) {
         BigDecimal qty = newQty == null ? current.qty() : newQty;
         BigDecimal px = newLimitPrice == null ? current.limitPrice() : newLimitPrice;
+        OrderRequest amended = new OrderRequest(current.clientOrderId(), current.account(), current.symbol(),
+                current.side(), current.orderType(), current.timeInForce(), qty, px);
+        RiskEngine.RiskDecision risk = riskService.evaluate(amended);
+        if (!risk.accepted()) {
+            audit.append(current.id(), actor, "AMEND_REJECT", current.state().name(), current.state().name(),
+                    Map.of("reason", risk.reject().reason().name(), "text", risk.rejectText()));
+            throw new OrderRejectedException(risk.rejectText());
+        }
         TransitionResult result = stateMachine.apply(current, OrderEvent.replaceRequest(qty, px));
         if (!result.applied()) {
             throw new OrderRejectedException(result.reason());

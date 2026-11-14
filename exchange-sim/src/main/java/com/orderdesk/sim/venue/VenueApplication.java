@@ -156,7 +156,7 @@ public class VenueApplication implements Application {
         }
         schedule(() -> sendAck(order), 0);
         if (roll(config.getFillProbability())) {
-            schedule(() -> fill(order), config.getAckLatencyMs());
+            schedule(() -> fill(order), config.getAckLatencyMs() + config.getFillDelayMs());
         }
     }
 
@@ -180,12 +180,14 @@ public class VenueApplication implements Application {
                     return;
                 }
             }
-            if (roll(config.getPartialFillProbability()) && order.leavesQty.compareTo(new BigDecimal("2")) > 0) {
+            if (!order.partialDone && roll(config.getPartialFillProbability())
+                    && order.leavesQty.compareTo(new BigDecimal("2")) > 0) {
                 BigDecimal half = order.leavesQty.multiply(new BigDecimal(randomInRange(0.4, 0.6)))
                         .setScale(2, RoundingMode.DOWN);
                 if (half.signum() <= 0) {
                     half = order.leavesQty;
                 }
+                order.partialDone = true;
                 applyFill(order, half, quote, false);
                 schedule(() -> fill(order), Math.max(1, config.getAckLatencyMs() / 2));
             } else {
@@ -378,6 +380,7 @@ public class VenueApplication implements Application {
         BigDecimal notional = BigDecimal.ZERO;
         State state = State.WORKING;
         boolean acked;
+        boolean partialDone;
 
         BigDecimal avgPx() {
             return cumQty.signum() == 0 ? BigDecimal.ZERO

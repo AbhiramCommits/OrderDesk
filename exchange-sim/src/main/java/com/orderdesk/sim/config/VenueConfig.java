@@ -15,6 +15,7 @@ public class VenueConfig {
     private BigDecimal partialFillProbability = new BigDecimal("0.3");
     private BigDecimal rejectRate = new BigDecimal("0.02");
     private BigDecimal capacity = new BigDecimal("500");
+    private long fillDelayMs = 0;
 
     public String getId() {
         return id;
@@ -86,6 +87,14 @@ public class VenueConfig {
 
     public void setCapacity(BigDecimal capacity) {
         this.capacity = capacity;
+    }
+
+    public long getFillDelayMs() {
+        return fillDelayMs;
+    }
+
+    public void setFillDelayMs(long fillDelayMs) {
+        this.fillDelayMs = fillDelayMs;
     }
 
     public static class VenuesFile {

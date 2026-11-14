@@ -119,6 +119,18 @@ public class OrderRepository {
         return jdbc.query(sql.toString(), mapper, args.toArray());
     }
 
+    public List<Order> findLive(String account, String symbol) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM orders WHERE account = ? AND symbol = ?"
+                + " AND state NOT IN ('FILLED', 'CANCELED', 'REJECTED', 'EXPIRED')"
+                + " ORDER BY created_at", mapper, account, symbol);
+    }
+
+    public List<Order> findRecent(String account, String symbol, Instant since) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM orders WHERE account = ? AND symbol = ?"
+                + " AND created_at >= ? ORDER BY created_at DESC LIMIT 200",
+                mapper, account, symbol, ts(since));
+    }
+
     public List<Order> listNonTerminal() {
         return jdbc.query("SELECT " + COLUMNS
                 + " FROM orders WHERE state NOT IN ('FILLED', 'CANCELED', 'REJECTED', 'EXPIRED')"

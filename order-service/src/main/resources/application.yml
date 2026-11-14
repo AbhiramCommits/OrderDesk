@@ -73,7 +73,7 @@ orderdesk:
         reject-rate: 0.08
         capacity: 200
   risk:
-    reference-prices: ${ORDERDESK_REFERENCE_PRICES:}
+    reference-prices: ${ORDERDESK_REFERENCE_PRICES:AAPL:100.00,MSFT:400.00,NVDA:500.00}
     duplicate-window-seconds: 5
     default-reference-price: 100.00
     kill-switch: false

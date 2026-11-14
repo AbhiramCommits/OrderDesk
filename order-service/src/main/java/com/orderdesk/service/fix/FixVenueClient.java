@@ -16,7 +16,7 @@ import com.orderdesk.core.domain.ExecutionReport;
 import com.orderdesk.core.domain.Order;
 import com.orderdesk.service.config.OrderDeskProperties;
 import com.orderdesk.service.order.OrderDispatcher;
-import com.orderdesk.service.order.OrderService;
+import com.orderdesk.service.routing.VenueExecutionHandler;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,7 +65,7 @@ public class FixVenueClient implements Application {
     private static final Logger log = LoggerFactory.getLogger(FixVenueClient.class);
 
     private final OrderDeskProperties properties;
-    private final ObjectProvider<OrderService> orderService;
+    private final ObjectProvider<VenueExecutionHandler> reportHandler;
     private final String runTag = Long.toHexString(System.currentTimeMillis());
     private final Map<String, SessionID> sessions = new ConcurrentHashMap<>();
     private final Map<String, ChildRef> childRefs = new ConcurrentHashMap<>();
@@ -74,9 +74,9 @@ public class FixVenueClient implements Application {
     private final Map<String, AtomicLong> rejectedByVenue = new ConcurrentHashMap<>();
     private volatile SocketInitiator initiator;
 
-    public FixVenueClient(OrderDeskProperties properties, ObjectProvider<OrderService> orderService) {
+    public FixVenueClient(OrderDeskProperties properties, ObjectProvider<VenueExecutionHandler> reportHandler) {
         this.properties = properties;
-        this.orderService = orderService;
+        this.reportHandler = reportHandler;
         for (OrderDeskProperties.Venue venue : properties.getFix().getVenues()) {
             sessions.put(venue.getId(), new SessionID("FIX.4.4", "ORDERDESK", venue.getId()));
         }
@@ -102,7 +102,8 @@ public class FixVenueClient implements Application {
         }
     }
 
-    public boolean sendNew(String venueId, Order order, String childClOrdId, BigDecimal limitPrice) {
+    public boolean sendNew(String venueId, Order order, String childClOrdId, BigDecimal limitPrice,
+                           BigDecimal qty) {
         try {
             SessionID sid = sessions.get(venueId);
             if (sid == null) {
@@ -115,7 +116,7 @@ public class FixVenueClient implements Application {
                     new TransactTime(LocalDateTime.now()),
                     new OrdType(FixMessageMapper.toFixOrderType(order.orderType())));
             nos.set(new Symbol(order.symbol()));
-            nos.set(new OrderQty(order.qty().doubleValue()));
+            nos.set(new OrderQty(qty.doubleValue()));
             nos.set(new TimeInForce(FixMessageMapper.toFixTif(order.timeInForce())));
             nos.set(new Account(order.account()));
             nos.set(new HandlInst(HandlInst.AUTOMATED_EXECUTION_ORDER_PRIVATE_NO_BROKER_INTERVENTION));
@@ -259,13 +260,13 @@ public class FixVenueClient implements Application {
         }
         String text = message.isSetField(quickfix.field.Text.FIELD)
                 ? message.getString(quickfix.field.Text.FIELD) : null;
-        String execId = venue + "-" + message.getString(quickfix.field.ExecID.FIELD);
+        String execId = venue + "-" + childClOrdId + "-" + message.getString(quickfix.field.ExecID.FIELD);
         if (type == ExecType.REJECTED) {
             rejectedByVenue.computeIfAbsent(venue, k -> new AtomicLong()).incrementAndGet();
         }
         ExecutionReport report = new ExecutionReport(execId, ref.orderId(), venue, type, lastQty, lastPx,
                 Instant.now(), raw(message), text);
-        orderService.getObject().applyExecutionReport(report, "FIX:" + venue);
+        reportHandler.getObject().handle(report, "FIX:" + venue);
     }
 
     private void applyCancelReject(OrderCancelReject message, SessionID sessionId) throws FieldNotFound {
@@ -280,7 +281,7 @@ public class FixVenueClient implements Application {
         String clOrdId = message.isSetField(quickfix.field.ClOrdID.FIELD)
                 ? message.getString(quickfix.field.ClOrdID.FIELD) : UUID.randomUUID().toString();
         String execId = ref.venue() + "-CXLREJ-" + clOrdId;
-        orderService.getObject().applyExecutionReport(new ExecutionReport(execId, ref.orderId(), ref.venue(),
+        reportHandler.getObject().handle(new ExecutionReport(execId, ref.orderId(), ref.venue(),
                 ExecType.CANCEL_REJECTED, BigDecimal.ZERO, BigDecimal.ZERO, Instant.now(), raw(message), text),
                 "FIX:" + ref.venue());
     }
