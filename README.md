@@ -319,8 +319,8 @@ duplicate FIX replay and exactly-once execution state, and the Prometheus meter 
 | Module | Line | Branch |
 |---|---:|---:|
 | `order-core` | 80.04% (393/491) | 59.61% (183/307) |
-| `order-service` | 68.88% (1131/1642) | 44.09% (209/474) |
-| **Total** | **71.45% (1524/2133)** | **50.19% (392/781)** |
+| `order-service` | 68.82% (1130/1642) | 43.46% (206/474) |
+| **Total** | **71.40% (1523/2133)** | **49.81% (389/781)** |
 
 ### Order flow benchmark
 

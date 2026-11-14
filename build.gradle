@@ -75,6 +75,7 @@ tasks.register('writeTestSummary') {
         lines << ('generated: ' + new Date().format('yyyy-MM-dd HH:mm:ss Z'))
         lines << ''
         long total = 0, failures = 0, errors = 0, skipped = 0
+        long coreTests = 0
         subprojects.findAll { it.plugins.hasPlugin('java') }.each { sub ->
             def dir = sub.file('build/test-results/test')
             def xmls = dir.exists() ? (dir.listFiles()?.findAll { it.name.endsWith('.xml') } ?: []) : []
@@ -86,16 +87,24 @@ tasks.register('writeTestSummary') {
                 err += suite.@errors.text().toLong()
                 skip += suite.@skipped.text().toLong()
             }
+            if (sub.name == 'order-core') coreTests = tests
             total += tests; failures += bad; errors += err; skipped += skip
             def kind = sub.name == 'order-core' ? 'unit' : (sub.name == 'order-service' ? 'integration' : 'test')
             lines << "${sub.name} (${kind}): ${tests} run, ${bad + err} failed, ${skip} skipped"
         }
+        def uiTests = 0
+        def uiJson = file('results/ui-tests.json')
+        if (uiJson.exists()) {
+            def ui = new groovy.json.JsonSlurper().parse(uiJson)
+            uiTests = (ui.numTotalTests ?: 0) as int
+            def uiFailed = (ui.numFailedTests ?: 0) as int
+            lines << "blotter-ui (unit/component): ${uiTests} run, ${uiFailed} failed, 0 skipped (vitest)"
+            total += uiTests
+            failures += uiFailed
+        }
         lines << ''
         lines << "TOTAL: ${total} tests, ${failures + errors} failures, ${skipped} skipped"
-        lines << 'Integration tests: ' + (total - (project(':order-core').file('build/test-results/test')
-                .listFiles()?.findAll { it.name.endsWith('.xml') }?.collect {
-                    new groovy.xml.XmlSlurper(false, false).parse(it).@tests.text().toLong()
-                }?.sum() ?: 0)) + ' (Spring Boot + Testcontainers PostgreSQL + embedded exchange-sim)'
+        lines << 'Integration tests: ' + (total - uiTests - coreTests) + ' (Spring Boot + Testcontainers PostgreSQL + embedded exchange-sim)'
         file('results/test-summary.txt').text = lines.join('\n') + '\n'
     }
 }

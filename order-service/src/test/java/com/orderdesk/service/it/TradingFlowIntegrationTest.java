@@ -18,6 +18,7 @@ import com.orderdesk.core.domain.Side;
 import com.orderdesk.core.domain.TimeInForce;
 import com.orderdesk.service.OrderDeskApplication;
 import com.orderdesk.service.order.FixSessionContext;
+import com.orderdesk.service.order.OrderDispatcher;
 import com.orderdesk.service.order.OrderService;
 import com.orderdesk.service.persistence.ExecutionRepository;
 import com.orderdesk.service.persistence.OrderRepository;
@@ -126,6 +127,9 @@ class TradingFlowIntegrationTest {
     KillSwitchService killSwitch;
 
     @Autowired
+    OrderDispatcher dispatcher;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -146,6 +150,9 @@ class TradingFlowIntegrationTest {
         limit("ACC-POS", "1000000", "1000", "1000", "300");
         limit("ACC-FAT", "1000000", "1000", "1000", "300");
         killSwitch.setGlobal(false);
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(dispatcher.venueStatus()).isNotEmpty()
+                        .allMatch(OrderDispatcher.VenueStatus::sessionUp));
     }
 
     private void limit(String account, String notional, String position, String qty, String fatFinger) {

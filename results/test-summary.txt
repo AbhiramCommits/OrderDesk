@@ -1,11 +1,10 @@
 OrderDesk test summary
-generated: 2026-11-14 05:33:10 -0800
+generated: 2026-11-14 05:38:57 -0800
 
 exchange-sim (test): 0 run, 0 failed, 0 skipped
 order-core (unit): 81 run, 0 failed, 0 skipped
 order-service (integration): 16 run, 0 failed, 0 skipped
 bench (test): 0 run, 0 failed, 0 skipped
-
 blotter-ui (unit/component): 13 run, 0 failed, 0 skipped (vitest)
 
 TOTAL: 110 tests, 0 failures, 0 skipped

@@ -62,6 +62,7 @@ public final class BenchmarkApplication {
 
         ObjectMapper mapper = new ObjectMapper();
         waitForService(config);
+        waitForVenues(config, mapper);
         String activeStrategy = routerState(config, mapper).path("strategy").asText("BEST_PRICE");
 
         List<RunResult> runs = new ArrayList<>();
@@ -246,6 +247,26 @@ public final class BenchmarkApplication {
             Thread.sleep(500);
         }
         throw new IllegalStateException("order-service not reachable at " + config.apiBase);
+    }
+
+    private static void waitForVenues(Config config, ObjectMapper mapper) throws Exception {
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                JsonNode venues = httpJson(config.apiBase + "/api/venues", mapper);
+                boolean allUp = venues.size() > 0;
+                for (JsonNode venue : venues) {
+                    allUp = allUp && venue.path("sessionUp").asBoolean();
+                }
+                if (allUp) {
+                    return;
+                }
+            } catch (Exception ignored) {
+                // still starting
+            }
+            Thread.sleep(250);
+        }
+        throw new IllegalStateException("FIX venue sessions did not come up");
     }
 
     private static JsonNode httpJson(String url, ObjectMapper mapper) throws Exception {
