@@ -1,0 +1,32 @@
+{
+  "generatedAt" : "2026-11-14T13:32:18.351004Z",
+  "strategy" : "BEST_PRICE",
+  "recoveryMs" : 4416,
+  "recoveryOrdersRestored" : 0,
+  "recoveryPositionsRestored" : 0,
+  "recoveryPassMs" : 0,
+  "runs" : [ ],
+  "routingComparisons" : [ {
+    "strategy" : "BEST_PRICE",
+    "targetRate" : 50,
+    "durationSeconds" : 10,
+    "ordersSent" : 500,
+    "fills" : 462,
+    "venueFills" : {
+      "VENUE-A" : 15,
+      "VENUE-B" : 447
+    },
+    "rejectsByReason" : { }
+  }, {
+    "strategy" : "LATENCY_WEIGHTED",
+    "targetRate" : 50,
+    "durationSeconds" : 10,
+    "ordersSent" : 500,
+    "fills" : 498,
+    "venueFills" : {
+      "VENUE-A" : 483,
+      "VENUE-B" : 448
+    },
+    "rejectsByReason" : { }
+  } ]
+}

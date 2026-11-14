@@ -1,0 +1,7 @@
+OrderDesk JaCoCo coverage
+generated: 2026-11-14 05:33:12 -0800
+
+order-core: line 80.04% (393/491), branch 59.61% (183/307)
+order-service: line 68.88% (1131/1642), branch 44.09% (209/474)
+
+TOTAL: line 71.45% (1524/2133), branch 50.19% (392/781)

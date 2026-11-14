@@ -1,0 +1,40 @@
+# Deterministic venues for integration tests: VENUE-A always rejects, B and C fill
+# with a partial first, and VENUE-SLOW rests for 500ms so cancel/amend can race it.
+venues:
+  - id: VENUE-A
+    port: 19901
+    basePrice: 100.00
+    priceOffsetBps: 0
+    ackLatencyMs: 2
+    fillProbability: 1.0
+    partialFillProbability: 0.0
+    rejectRate: 1.0
+    capacity: 100
+  - id: VENUE-B
+    port: 19902
+    basePrice: 100.00
+    priceOffsetBps: 0
+    ackLatencyMs: 2
+    fillProbability: 1.0
+    partialFillProbability: 1.0
+    rejectRate: 0.0
+    capacity: 100
+  - id: VENUE-C
+    port: 19903
+    basePrice: 100.00
+    priceOffsetBps: 1
+    ackLatencyMs: 3
+    fillProbability: 1.0
+    partialFillProbability: 1.0
+    rejectRate: 0.0
+    capacity: 100
+  - id: VENUE-SLOW
+    port: 19904
+    basePrice: 100.00
+    priceOffsetBps: -100
+    ackLatencyMs: 2
+    fillProbability: 1.0
+    partialFillProbability: 1.0
+    rejectRate: 0.0
+    capacity: 100
+    fillDelayMs: 500

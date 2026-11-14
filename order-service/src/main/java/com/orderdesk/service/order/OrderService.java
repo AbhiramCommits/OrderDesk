@@ -24,6 +24,8 @@ import com.orderdesk.service.position.PositionService;
 import com.orderdesk.service.risk.RiskService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -50,11 +52,12 @@ public class OrderService {
     private final OrderDispatcher dispatcher;
     private final ApplicationEventPublisher events;
     private final RiskService riskService;
+    private final MeterRegistry meterRegistry;
 
     public OrderService(OrderRepository orders, ExecutionRepository executions, AuditRepository audit,
                         IdempotencyGuard idempotency, OrderStateMachine stateMachine, PositionService positions,
                         WorkingOrderIndex index, OrderDispatcher dispatcher, ApplicationEventPublisher events,
-                        RiskService riskService) {
+                        RiskService riskService, MeterRegistry meterRegistry) {
         this.orders = orders;
         this.executions = executions;
         this.audit = audit;
@@ -65,6 +68,7 @@ public class OrderService {
         this.dispatcher = dispatcher;
         this.events = events;
         this.riskService = riskService;
+        this.meterRegistry = meterRegistry;
     }
 
     @Transactional
@@ -254,6 +258,11 @@ public class OrderService {
         audit.append(persisted.id(), actor, report.execType().name(), current.state().name(),
                 persisted.state().name(), execDetail(report));
         executions.insert(report);
+        Counter.builder("orderdesk.executions")
+                .tag("venue", report.venue() == null ? "LOCAL" : report.venue())
+                .tag("execType", report.execType().name())
+                .register(meterRegistry)
+                .increment();
         if (report.execType() == ExecType.PARTIAL_FILL || report.execType() == ExecType.FILL) {
             positions.applyExecution(persisted, report.lastQty(), report.lastPx());
         }

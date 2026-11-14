@@ -119,10 +119,44 @@ public class OrderRepository {
         return jdbc.query(sql.toString(), mapper, args.toArray());
     }
 
-    public List<Order> findLive(String account, String symbol) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM orders WHERE account = ? AND symbol = ?"
-                + " AND state NOT IN ('FILLED', 'CANCELED', 'REJECTED', 'EXPIRED')"
-                + " ORDER BY created_at", mapper, account, symbol);
+    public BigDecimal workingSignedQty(String account, String symbol, String excludedClientOrderId) {
+        BigDecimal value = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(CASE WHEN side = 'BUY' THEN leaves_qty ELSE -leaves_qty END), 0)
+                  FROM orders
+                 WHERE account = ? AND symbol = ?
+                   AND state IN ('PENDING_NEW', 'WORKING', 'PENDING_CANCEL', 'PENDING_REPLACE', 'PARTIALLY_FILLED')
+                   AND client_order_id <> ?
+                """, BigDecimal.class, account, symbol, excludedClientOrderId == null ? "" : excludedClientOrderId);
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /** Recent identical orders (duplicate protection), already filtered in SQL. */
+    public List<Order> findDuplicates(String account, String symbol, Side side, BigDecimal qty,
+                                      BigDecimal limitPrice, Instant since, String excludedClientOrderId) {
+        String sql = "SELECT " + COLUMNS + " FROM orders"
+                + " WHERE account = ? AND symbol = ? AND side = ? AND qty = ?"
+                + " AND limit_price IS NOT DISTINCT FROM ? AND created_at >= ? AND client_order_id <> ?"
+                + " ORDER BY created_at DESC LIMIT 20";
+        return jdbc.query(sql, mapper, account, symbol, side.name(), qty, limitPrice,
+                ts(since), excludedClientOrderId == null ? "" : excludedClientOrderId);
+    }
+
+    /** Recent working orders on the opposite side whose limit could cross this one. */
+    public List<Order> findCrossing(String account, String symbol, Side side, BigDecimal limitPrice,
+                                    Instant since, String excludedClientOrderId) {
+        if (limitPrice == null) {
+            return List.of();
+        }
+        String comparison = side == Side.BUY ? "limit_price <= ?" : "limit_price >= ?";
+        String sql = "SELECT " + COLUMNS + " FROM orders"
+                + " WHERE account = ? AND symbol = ? AND side = ?"
+                + " AND state IN ('WORKING', 'PARTIALLY_FILLED')"
+                + " AND limit_price IS NOT NULL AND " + comparison
+                + " AND created_at >= ? AND client_order_id <> ?"
+                + " ORDER BY created_at DESC LIMIT 20";
+        return jdbc.query(sql, mapper, account, symbol,
+                (side == Side.BUY ? Side.SELL : Side.BUY).name(), limitPrice, ts(since),
+                excludedClientOrderId == null ? "" : excludedClientOrderId);
     }
 
     public List<Order> findRecent(String account, String symbol, Instant since) {

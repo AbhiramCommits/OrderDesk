@@ -23,13 +23,20 @@ public class RiskLimitSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!repository.findAll().isEmpty()) {
+        ensure("ACC-1", new BigDecimal("250000"), new BigDecimal("2000"), new BigDecimal("1000"),
+                new BigDecimal("300"));
+        ensure("ACC-2", new BigDecimal("500000"), new BigDecimal("5000"), new BigDecimal("2000"),
+                new BigDecimal("300"));
+        ensure("BENCH", new BigDecimal("1000000000000"), new BigDecimal("1000000000"),
+                new BigDecimal("1000000"), new BigDecimal("500"));
+        log.info("default risk limits present for ACC-1, ACC-2 and BENCH");
+    }
+
+    private void ensure(String account, BigDecimal notional, BigDecimal position, BigDecimal qty,
+                        BigDecimal fatFinger) {
+        if (repository.find(account, null).isPresent()) {
             return;
         }
-        repository.insert("ACC-1", null, new BigDecimal("250000"), new BigDecimal("2000"),
-                new BigDecimal("1000"), new BigDecimal("300"), true);
-        repository.insert("ACC-2", null, new BigDecimal("500000"), new BigDecimal("5000"),
-                new BigDecimal("2000"), new BigDecimal("300"), true);
-        log.info("seeded default risk limits for ACC-1 and ACC-2");
+        repository.insert(account, null, notional, position, qty, fatFinger, true);
     }
 }

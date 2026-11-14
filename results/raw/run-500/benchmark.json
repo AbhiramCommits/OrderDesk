@@ -1,0 +1,47 @@
+{
+  "generatedAt" : "2026-11-14T13:30:10.187579Z",
+  "strategy" : "BEST_PRICE",
+  "recoveryMs" : 3898,
+  "recoveryOrdersRestored" : 0,
+  "recoveryPositionsRestored" : 0,
+  "recoveryPassMs" : 0,
+  "runs" : [ {
+    "targetRate" : 500,
+    "durationSeconds" : 60,
+    "ordersSent" : 30000,
+    "acksReceived" : 5295,
+    "fills" : 4868,
+    "rejectsByReason" : {
+      "VENUE:REJECT" : 5
+    },
+    "ackLatencyMs" : {
+      "p50" : 19597.41,
+      "p95" : 68225.82,
+      "p99" : 73039.06,
+      "max" : 73139.61,
+      "mean" : 27678.7,
+      "count" : 5295
+    },
+    "serverAckLatency" : {
+      "count" : 9991,
+      "p50Ms" : 6.160384,
+      "p95Ms" : 15.07328,
+      "p99Ms" : 39.714816,
+      "maxMs" : 214.140292,
+      "meanMs" : 8.536648931738563
+    },
+    "achievedOrdersPerSec" : 500.02,
+    "achievedAcksPerSec" : 62.27,
+    "fillRate" : 16.23,
+    "venueFills" : {
+      "VENUE-A" : 283,
+      "VENUE-B" : 8870
+    },
+    "venueRejects" : {
+      "VENUE-A" : 10,
+      "VENUE-B" : 309
+    },
+    "strategy" : "BEST_PRICE"
+  } ],
+  "routingComparisons" : [ ]
+}

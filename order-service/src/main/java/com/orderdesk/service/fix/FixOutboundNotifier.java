@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.orderdesk.core.domain.ExecType;
 import com.orderdesk.core.domain.Order;
 import com.orderdesk.core.domain.OrderState;
+import com.orderdesk.service.metrics.AckLatencyMetrics;
 import com.orderdesk.service.order.OrderChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,9 +43,11 @@ public class FixOutboundNotifier {
     private static final Logger log = LoggerFactory.getLogger(FixOutboundNotifier.class);
 
     private final ClientSessionRegistry registry;
+    private final AckLatencyMetrics ackLatency;
 
-    public FixOutboundNotifier(ClientSessionRegistry registry) {
+    public FixOutboundNotifier(ClientSessionRegistry registry, AckLatencyMetrics ackLatency) {
         this.registry = registry;
+        this.ackLatency = ackLatency;
     }
 
     @EventListener
@@ -96,6 +99,7 @@ public class FixOutboundNotifier {
                 report.set(new Text(order.rejectReason()));
             }
             boolean sent = Session.sendToTarget(report, sessionId);
+            ackLatency.recordFirstReport(order);
             log.info("FIX out -> {} order={} state={} execType={} sent={}", sessionId, order.clientOrderId(),
                     order.state(), execTypeChar, sent);
         } catch (Exception e) {

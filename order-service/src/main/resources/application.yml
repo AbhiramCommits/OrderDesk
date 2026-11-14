@@ -44,6 +44,7 @@ orderdesk:
   fix:
     enabled: ${ORDERDESK_FIX_ENABLED:true}
     acceptor-port: ${ORDERDESK_FIX_PORT:9876}
+    log-messages: ${ORDERDESK_FIX_LOG_MESSAGES:true}
     client-sessions:
       - CLIENT1
       - CLIENT2

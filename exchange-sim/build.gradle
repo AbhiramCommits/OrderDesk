@@ -17,6 +17,3 @@ dependencies {
 tasks.named('bootJar') {
     archiveFileName = 'orderdesk-exchange-sim.jar'
 }
-tasks.named('jar') {
-    enabled = false
-}

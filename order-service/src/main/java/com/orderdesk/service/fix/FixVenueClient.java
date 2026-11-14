@@ -87,7 +87,9 @@ public class FixVenueClient implements Application {
         try {
             SessionSettings settings = FixSettingsFactory.initiators(properties);
             initiator = new SocketInitiator(this, new FileStoreFactory(settings), settings,
-                    new ScreenLogFactory(settings), new DefaultMessageFactory());
+                    new ScreenLogFactory(properties.getFix().isLogMessages(),
+                            properties.getFix().isLogMessages(), properties.getFix().isLogMessages(), false),
+                    new DefaultMessageFactory());
             initiator.start();
             log.info("FIX venue initiators started for {} venues", sessions.size());
         } catch (Exception e) {

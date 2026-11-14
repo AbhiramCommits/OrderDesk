@@ -54,27 +54,16 @@ public class RiskService {
         try {
             RiskLimit limit = limits.limitFor(request.account(), request.symbol());
             var position = positions.find(request.account(), request.symbol());
-            var liveOrders = orders.findLive(request.account(), request.symbol());
-            List<RiskContext.RecentOrder> recent = liveOrders.stream()
-                    .filter(o -> !o.clientOrderId().equals(request.clientOrderId()))
-                    .map(o -> new RiskContext.RecentOrder(o.clientOrderId(), o.side(), o.qty(), o.limitPrice(),
-                            o.state(), o.createdAt()))
-                    .toList();
-            var recentFromDb = orders.findRecent(request.account(), request.symbol(),
-                    Instant.now().minusSeconds(properties.getRisk().getDuplicateWindowSeconds()));
-            List<RiskContext.RecentOrder> allRecent = new java.util.ArrayList<>(recent);
-            for (var o : recentFromDb) {
-                if (allRecent.stream().noneMatch(r -> r.clientOrderId().equals(o.clientOrderId()))
-                        && !o.clientOrderId().equals(request.clientOrderId())) {
-                    allRecent.add(new RiskContext.RecentOrder(o.clientOrderId(), o.side(), o.qty(),
-                            o.limitPrice(), o.state(), o.createdAt()));
-                }
-            }
-            var workingQty = liveOrders.stream()
-                    .filter(o -> !o.clientOrderId().equals(request.clientOrderId()))
-                    .filter(o -> o.state().isLive())
-                    .map(o -> o.side() == com.orderdesk.core.domain.Side.BUY ? o.leavesQty() : o.leavesQty().negate())
-                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            Instant since = Instant.now().minusSeconds(properties.getRisk().getDuplicateWindowSeconds());
+            var duplicateRows = orders.findDuplicates(request.account(), request.symbol(),
+                    request.side(), request.qty(), request.limitPrice(), since, request.clientOrderId());
+            var crossingRows = orders.findCrossing(request.account(), request.symbol(),
+                    request.side(), request.limitPrice(), since, request.clientOrderId());
+            List<RiskContext.RecentOrder> allRecent = new java.util.ArrayList<>();
+            duplicateRows.forEach(o -> allRecent.add(toRecent(o)));
+            crossingRows.forEach(o -> allRecent.add(toRecent(o)));
+            var workingQty = orders.workingSignedQty(request.account(), request.symbol(),
+                    request.clientOrderId());
 
             RiskContext context = new RiskContext(request, limit,
                     position.map(PositionRepository.PositionRow::netQty).orElse(java.math.BigDecimal.ZERO),
@@ -95,6 +84,11 @@ public class RiskService {
         } finally {
             riskTimer.record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
         }
+    }
+
+    private static RiskContext.RecentOrder toRecent(com.orderdesk.core.domain.Order order) {
+        return new RiskContext.RecentOrder(order.clientOrderId(), order.side(), order.qty(),
+                order.limitPrice(), order.state(), order.createdAt());
     }
 
     public List<String> checks() {

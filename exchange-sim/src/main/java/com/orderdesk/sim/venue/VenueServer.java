@@ -31,6 +31,7 @@ public class VenueServer {
 
     private final VenueConfigLoader configLoader;
     private final String dataDir;
+    private final boolean logMessages;
     private final Map<String, ThreadedSocketAcceptor> acceptors = new LinkedHashMap<>();
     private final Map<String, VenueApplication> applications = new LinkedHashMap<>();
     private final Map<String, VenueApplication.VenueStats> stats = new LinkedHashMap<>();
@@ -39,6 +40,8 @@ public class VenueServer {
                        @Value("${orderdesk.sim.data-dir:./data/sim}") String dataDir) {
         this.configLoader = configLoader;
         this.dataDir = dataDir;
+        this.logMessages = !"false".equalsIgnoreCase(
+                System.getenv().getOrDefault("ORDERDESK_SIM_LOG_MESSAGES", "true"));
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -65,7 +68,8 @@ public class VenueServer {
                 settings.set(sid, session);
 
                 ThreadedSocketAcceptor acceptor = new ThreadedSocketAcceptor(application,
-                        new FileStoreFactory(settings), settings, new ScreenLogFactory(settings),
+                        new FileStoreFactory(settings), settings,
+                        new ScreenLogFactory(logMessages, logMessages, logMessages, false),
                         new DefaultMessageFactory());
                 acceptor.start();
                 acceptors.put(config.getId(), acceptor);

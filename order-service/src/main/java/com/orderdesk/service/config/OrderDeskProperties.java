@@ -49,6 +49,7 @@ public class OrderDeskProperties {
         private int acceptorPort = 9876;
         private List<String> clientSessions = new ArrayList<>(List.of("CLIENT1", "CLIENT2"));
         private List<Venue> venues = defaultVenues();
+        private boolean logMessages = true;
 
         public boolean isEnabled() {
             return enabled;
@@ -80,6 +81,14 @@ public class OrderDeskProperties {
 
         public void setVenues(List<Venue> venues) {
             this.venues = venues;
+        }
+
+        public boolean isLogMessages() {
+            return logMessages;
+        }
+
+        public void setLogMessages(boolean logMessages) {
+            this.logMessages = logMessages;
         }
     }
 

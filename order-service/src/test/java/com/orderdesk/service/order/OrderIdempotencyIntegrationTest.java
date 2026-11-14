@@ -187,6 +187,6 @@ class OrderIdempotencyIntegrationTest {
         assertThat(orders.listNonTerminal()).isEmpty();
         assertThat(audit.count()).isZero();
         assertThat(positions.count()).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM risk_limits", Long.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM risk_limits", Long.class)).isEqualTo(3);
     }
 }

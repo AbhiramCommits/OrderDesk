@@ -1,0 +1,29 @@
+groups:
+  - name: orderdesk
+    rules:
+      - alert: OrderDeskRejectRateSpike
+        expr: sum(rate(orderdesk_orders_rejected_total[1m])) > 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pre-trade reject rate is elevated"
+          description: "More than 5 risk rejects per second over the last minute."
+
+      - alert: OrderDeskAckLatencyP99Breach
+        expr: histogram_quantile(0.99, sum(rate(orderdesk_ack_latency_seconds_bucket[5m])) by (le)) > 0.25
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Order ack p99 latency above 250 ms"
+          description: "The 99th percentile of inbound-FIX to outbound-ExecutionReport latency is above 250ms."
+
+      - alert: OrderDeskFixSessionDown
+        expr: orderdesk_fix_session_up < 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "FIX session to {{ $labels.venue }} is down"
+          description: "A venue FIX session has been logged out for more than 30 seconds."

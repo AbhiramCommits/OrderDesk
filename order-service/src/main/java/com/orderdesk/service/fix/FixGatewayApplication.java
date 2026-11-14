@@ -9,6 +9,7 @@ import com.orderdesk.core.domain.ReplaceRequest;
 import com.orderdesk.service.config.OrderDeskProperties;
 import com.orderdesk.service.order.FixSessionContext;
 import com.orderdesk.service.order.OrderRejectedException;
+import com.orderdesk.service.metrics.AckLatencyMetrics;
 import com.orderdesk.service.order.OrderService;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -52,14 +53,17 @@ public class FixGatewayApplication implements Application {
     private final OrderService orderService;
     private final ClientSessionRegistry clientSessions;
     private final FixOutboundNotifier notifier;
+    private final AckLatencyMetrics ackLatency;
     private volatile ThreadedSocketAcceptor acceptor;
 
     public FixGatewayApplication(OrderDeskProperties properties, OrderService orderService,
-                                 ClientSessionRegistry clientSessions, FixOutboundNotifier notifier) {
+                                 ClientSessionRegistry clientSessions, FixOutboundNotifier notifier,
+                                 AckLatencyMetrics ackLatency) {
         this.properties = properties;
         this.orderService = orderService;
         this.clientSessions = clientSessions;
         this.notifier = notifier;
+        this.ackLatency = ackLatency;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -67,7 +71,9 @@ public class FixGatewayApplication implements Application {
         try {
             SessionSettings settings = FixSettingsFactory.acceptor(properties);
             acceptor = new ThreadedSocketAcceptor(this, new FileStoreFactory(settings), settings,
-                    new ScreenLogFactory(settings), new DefaultMessageFactory());
+                    new ScreenLogFactory(properties.getFix().isLogMessages(),
+                    properties.getFix().isLogMessages(), properties.getFix().isLogMessages(), false),
+                    new DefaultMessageFactory());
             acceptor.start();
             log.info("FIX 4.4 acceptor listening on port {} for clients {}", properties.getFix().getAcceptorPort(),
                     properties.getFix().getClientSessions());
@@ -150,11 +156,13 @@ public class FixGatewayApplication implements Application {
 
     private void handleNewOrderSingle(NewOrderSingle message, SessionID sessionId, String actor)
             throws FieldNotFound {
+        long receivedNanos = System.nanoTime();
         OrderRequest request = FixMessageMapper.toOrderRequest(message);
         FixSessionContext context = new FixSessionContext(sessionId.toString(),
                 message.getHeader().getInt(MsgSeqNum.FIELD));
         Order order = orderService.handleNew(request, context, actor);
         clientSessions.bind(order.id(), sessionId);
+        ackLatency.markReceived(order.id(), receivedNanos);
         notifier.send(order, sessionId);
     }
 

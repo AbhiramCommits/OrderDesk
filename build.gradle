@@ -12,6 +12,16 @@ allprojects {
     }
 }
 
+tasks.register('bench', JavaExec) {
+    group = 'benchmark'
+    description = 'Runs the FIX order-flow benchmark against exchange-sim'
+    dependsOn ':tools:bench:classes'
+    classpath = project(':tools:bench').sourceSets.main.runtimeClasspath
+    mainClass = 'com.orderdesk.bench.BenchmarkApplication'
+    workingDir = rootProject.projectDir
+    args = (project.findProperty('benchArgs') ?: '').toString().split(' ').findAll { it }
+}
+
 subprojects {
     apply plugin: 'jacoco'
 
@@ -47,5 +57,87 @@ subprojects {
             html.required = true
             csv.required = false
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Result artefacts committed with the repository (real, generated numbers).
+// ---------------------------------------------------------------------------
+tasks.register('writeTestSummary') {
+    group = 'verification'
+    description = 'Writes results/test-summary.txt from the JUnit XML reports'
+    dependsOn subprojects.findAll { it.plugins.hasPlugin('java') }.collect { "${it.path}:test" }
+    doLast {
+        def resultDir = file('results')
+        resultDir.mkdirs()
+        def lines = []
+        lines << 'OrderDesk test summary'
+        lines << ('generated: ' + new Date().format('yyyy-MM-dd HH:mm:ss Z'))
+        lines << ''
+        long total = 0, failures = 0, errors = 0, skipped = 0
+        subprojects.findAll { it.plugins.hasPlugin('java') }.each { sub ->
+            def dir = sub.file('build/test-results/test')
+            def xmls = dir.exists() ? (dir.listFiles()?.findAll { it.name.endsWith('.xml') } ?: []) : []
+            long tests = 0, bad = 0, err = 0, skip = 0
+            xmls.each { xml ->
+                def suite = new groovy.xml.XmlSlurper(false, false).parse(xml)
+                tests += suite.@tests.text().toLong()
+                bad += suite.@failures.text().toLong()
+                err += suite.@errors.text().toLong()
+                skip += suite.@skipped.text().toLong()
+            }
+            total += tests; failures += bad; errors += err; skipped += skip
+            def kind = sub.name == 'order-core' ? 'unit' : (sub.name == 'order-service' ? 'integration' : 'test')
+            lines << "${sub.name} (${kind}): ${tests} run, ${bad + err} failed, ${skip} skipped"
+        }
+        lines << ''
+        lines << "TOTAL: ${total} tests, ${failures + errors} failures, ${skipped} skipped"
+        lines << 'Integration tests: ' + (total - (project(':order-core').file('build/test-results/test')
+                .listFiles()?.findAll { it.name.endsWith('.xml') }?.collect {
+                    new groovy.xml.XmlSlurper(false, false).parse(it).@tests.text().toLong()
+                }?.sum() ?: 0)) + ' (Spring Boot + Testcontainers PostgreSQL + embedded exchange-sim)'
+        file('results/test-summary.txt').text = lines.join('\n') + '\n'
+    }
+}
+
+tasks.register('writeCoverage') {
+    group = 'verification'
+    description = 'Writes results/coverage.txt from the JaCoCo XML reports'
+    dependsOn subprojects.findAll { it.plugins.hasPlugin('java') }.collect { "${it.path}:jacocoTestReport" }
+    doLast {
+        def resultDir = file('results')
+        resultDir.mkdirs()
+        def lines = ['OrderDesk JaCoCo coverage', ('generated: ' + new Date().format('yyyy-MM-dd HH:mm:ss Z')), '']
+        long lineCovered = 0, lineMissed = 0, branchCovered = 0, branchMissed = 0
+        subprojects.findAll { it.plugins.hasPlugin('java') }.each { sub ->
+            def xml = sub.file('build/reports/jacoco/test/jacocoTestReport.xml')
+            if (!xml.exists()) return
+            def factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            factory.setFeature('http://apache.org/xml/features/disallow-doctype-decl', false)
+            factory.setFeature('http://apache.org/xml/features/nonvalidating/load-external-dtd', false)
+            factory.setValidating(false)
+            def doc = factory.newDocumentBuilder().parse(xml)
+            long lc = 0, lm = 0, bc = 0, bm = 0
+            def counters = doc.getElementsByTagName('counter')
+            for (int i = 0; i < counters.length; i++) {
+                def counter = counters.item(i)
+                if (counter.getParentNode() != doc.getDocumentElement()) continue
+                def type = counter.getAttribute('type')
+                if (type == 'LINE') { lc = counter.getAttribute('covered').toLong(); lm = counter.getAttribute('missed').toLong() }
+                if (type == 'BRANCH') { bc = counter.getAttribute('covered').toLong(); bm = counter.getAttribute('missed').toLong() }
+            }
+            lineCovered += lc; lineMissed += lm; branchCovered += bc; branchMissed += bm
+            def linePct = (lc + lm) == 0 ? 0.0 : 100.0 * lc / (lc + lm)
+            def branchPct = (bc + bm) == 0 ? 0.0 : 100.0 * bc / (bc + bm)
+            lines << String.format('%s: line %.2f%% (%d/%d), branch %.2f%% (%d/%d)',
+                    sub.name, linePct, lc, lc + lm, branchPct, bc, bc + bm)
+        }
+        def totalLine = (lineCovered + lineMissed) == 0 ? 0.0 : 100.0 * lineCovered / (lineCovered + lineMissed)
+        def totalBranch = (branchCovered + branchMissed) == 0 ? 0.0 : 100.0 * branchCovered / (branchCovered + branchMissed)
+        lines << ''
+        lines << String.format('TOTAL: line %.2f%% (%d/%d), branch %.2f%% (%d/%d)',
+                totalLine, lineCovered, lineCovered + lineMissed, totalBranch, branchCovered,
+                branchCovered + branchMissed)
+        file('results/coverage.txt').text = lines.join('\n') + '\n'
     }
 }

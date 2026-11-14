@@ -11,6 +11,8 @@ import com.orderdesk.service.persistence.AuditRepository;
 import com.orderdesk.service.persistence.OrderRepository;
 import com.orderdesk.service.persistence.PositionRepository;
 import org.slf4j.Logger;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -32,15 +34,22 @@ public class RecoveryService implements ApplicationRunner {
     private final AuditRepository audit;
     private final WorkingOrderIndex index;
     private final Duration pendingTimeout;
+    private final Counter restoredCounter;
+    private volatile RecoverySummary lastSummary;
+    private volatile long lastDurationMs;
+    private volatile Instant lastRecoveryAt;
 
     public RecoveryService(OrderRepository orders, PositionRepository positions, AuditRepository audit,
-                           WorkingOrderIndex index,
+                           WorkingOrderIndex index, MeterRegistry meterRegistry,
                            @Value("${orderdesk.recovery.pending-timeout-seconds:60}") long pendingTimeoutSeconds) {
         this.orders = orders;
         this.positions = positions;
         this.audit = audit;
         this.index = index;
         this.pendingTimeout = Duration.ofSeconds(pendingTimeoutSeconds);
+        this.restoredCounter = Counter.builder("orderdesk.recovery.orders.restored")
+                .description("Orders restored into the working index at startup")
+                .register(meterRegistry);
     }
 
     @Override
@@ -50,6 +59,7 @@ public class RecoveryService implements ApplicationRunner {
 
     /** Public so tests can simulate a restart without recreating the JVM. */
     public RecoverySummary recover() {
+        long start = System.nanoTime();
         index.clear();
         List<Order> live = orders.listNonTerminal();
         Instant threshold = Instant.now().minus(pendingTimeout);
@@ -60,6 +70,7 @@ public class RecoveryService implements ApplicationRunner {
         for (Order order : live) {
             index.put(order);
             restored++;
+            restoredCounter.increment();
             if (order.state().isPending()) {
                 pending++;
                 if (order.updatedAt().isBefore(threshold)) {
@@ -77,12 +88,21 @@ public class RecoveryService implements ApplicationRunner {
         }
         index.markLoaded(restored);
         long positionCount = positions.count();
+        lastDurationMs = (System.nanoTime() - start) / 1_000_000;
+        lastRecoveryAt = Instant.now();
         log.info("Recovery summary: ordersLoaded={} working={} pending={} pendingRequeries={} positionsRestored={}",
                 restored, working, pending, requery, positionCount);
-        return new RecoverySummary(restored, working, pending, requery, positionCount);
+        RecoverySummary summary = new RecoverySummary(restored, working, pending, requery, positionCount,
+                lastDurationMs, lastRecoveryAt);
+        lastSummary = summary;
+        return summary;
+    }
+
+    public RecoverySummary lastSummary() {
+        return lastSummary;
     }
 
     public record RecoverySummary(int ordersLoaded, int working, int pending, int pendingRequeries,
-                                  long positionsRestored) {
+                                  long positionsRestored, long durationMs, Instant at) {
     }
 }
