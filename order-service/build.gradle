@@ -21,8 +21,8 @@ dependencies {
     implementation 'io.micrometer:micrometer-registry-prometheus'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'org.testcontainers:junit-jupiter:1.20.2'
-    testImplementation 'org.testcontainers:postgresql:1.20.2'
+    testImplementation 'org.testcontainers:junit-jupiter:1.21.4'
+    testImplementation 'org.testcontainers:postgresql:1.21.4'
     testImplementation 'org.awaitility:awaitility:4.2.2'
     testImplementation project(':exchange-sim')
 }
@@ -34,3 +34,7 @@ springBoot {
 tasks.named('bootJar') {
     archiveFileName = 'orderdesk-service.jar'
 }
+
+// Spring Boot's BOM pins Testcontainers 1.19.x, whose Docker API version is too
+// old for modern Docker Engine (min API 1.40). Use a current Testcontainers.
+ext['testcontainers.version'] = '1.21.4'
