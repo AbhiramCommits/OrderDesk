@@ -1,0 +1,36 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+}
+
+dependencies {
+    implementation project(':order-core')
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.postgresql:postgresql'
+
+    implementation 'org.quickfixj:quickfixj-core:2.3.2'
+    implementation 'org.quickfixj:quickfixj-messages-fix44:2.3.2'
+
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.testcontainers:junit-jupiter:1.20.2'
+    testImplementation 'org.testcontainers:postgresql:1.20.2'
+    testImplementation 'org.awaitility:awaitility:4.2.2'
+    testImplementation project(':exchange-sim')
+}
+
+springBoot {
+    buildInfo()
+}
+
+tasks.named('bootJar') {
+    archiveFileName = 'orderdesk-service.jar'
+}

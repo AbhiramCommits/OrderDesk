@@ -1,0 +1,65 @@
+server:
+  port: ${ORDERDESK_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: orderdesk
+  datasource:
+    url: jdbc:postgresql://${ORDERDESK_DB_HOST:localhost}:${ORDERDESK_DB_PORT:5432}/orderdesk
+    username: ${ORDERDESK_DB_USER:orderdesk}
+    password: ${ORDERDESK_DB_PASSWORD:orderdesk}
+    hikari:
+      maximum-pool-size: 20
+      pool-name: orderdesk-pool
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: orderdesk
+    distribution:
+      percentiles-histogram:
+        orderdesk.ack.latency: true
+      percentiles:
+        orderdesk.ack.latency: 0.5, 0.95, 0.99
+
+orderdesk:
+  data-dir: ${ORDERDESK_DATA_DIR:./data}
+  fix:
+    enabled: ${ORDERDESK_FIX_ENABLED:true}
+    acceptor-config: ${ORDERDESK_FIX_ACCEPTOR_CONFIG:classpath:fix/acceptor.cfg}
+    venue-config: ${ORDERDESK_FIX_VENUE_CONFIG:classpath:fix/venues.cfg}
+  risk:
+    reference-prices: ${ORDERDESK_REFERENCE_PRICES:}
+    duplicate-window-seconds: 5
+    default-reference-price: 100.00
+    kill-switch: false
+  router:
+    strategy: ${ORDERDESK_ROUTER_STRATEGY:BEST_PRICE}
+    max-child-orders: 3
+  recovery:
+    pending-timeout-seconds: 60
+  venues:
+    mode: ${ORDERDESK_VENUE_MODE:fix}
+
+logging:
+  level:
+    root: INFO
+    com.orderdesk: INFO
+    quickfix: INFO

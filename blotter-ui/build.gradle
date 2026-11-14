@@ -1,0 +1,46 @@
+// The blotter UI is a Vite/React/TypeScript project. These Gradle tasks are thin
+// wrappers around npm so that `./gradlew build` can validate the UI as well.
+def uiDir = projectDir
+def packageJson = file('package.json')
+
+tasks.register('npmInstall', Exec) {
+    onlyIf { packageJson.exists() }
+    workingDir uiDir
+    commandLine 'npm', 'install'
+    outputs.dir file('node_modules')
+    inputs.file file('package-lock.json')
+}
+
+tasks.register('npmBuild', Exec) {
+    onlyIf { packageJson.exists() }
+    dependsOn 'npmInstall'
+    workingDir uiDir
+    commandLine 'npm', 'run', 'build'
+    inputs.dir file('src')
+    outputs.dir file('dist')
+}
+
+tasks.register('npmTypecheck', Exec) {
+    onlyIf { packageJson.exists() }
+    dependsOn 'npmInstall'
+    workingDir uiDir
+    commandLine 'npm', 'run', 'typecheck'
+}
+
+tasks.register('npmLint', Exec) {
+    onlyIf { packageJson.exists() }
+    dependsOn 'npmInstall'
+    workingDir uiDir
+    commandLine 'npm', 'run', 'lint'
+}
+
+tasks.register('npmTest', Exec) {
+    onlyIf { packageJson.exists() }
+    dependsOn 'npmInstall'
+    workingDir uiDir
+    commandLine 'npm', 'run', 'test', '--', '--run'
+}
+
+tasks.register('build') {
+    dependsOn 'npmBuild'
+}
