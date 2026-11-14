@@ -2,6 +2,8 @@
 // wrappers around npm so that `./gradlew build` can validate the UI as well.
 def uiDir = projectDir
 def packageJson = file('package.json')
+def serviceStaticDir = project(':order-service').projectDir.toPath()
+        .resolve('src/main/resources/static').toFile()
 
 tasks.register('npmInstall', Exec) {
     onlyIf { packageJson.exists() }
@@ -17,6 +19,7 @@ tasks.register('npmBuild', Exec) {
     workingDir uiDir
     commandLine 'npm', 'run', 'build'
     inputs.dir file('src')
+    inputs.file file('index.html')
     outputs.dir file('dist')
 }
 
@@ -38,9 +41,18 @@ tasks.register('npmTest', Exec) {
     onlyIf { packageJson.exists() }
     dependsOn 'npmInstall'
     workingDir uiDir
-    commandLine 'npm', 'run', 'test', '--', '--run'
+    commandLine 'npm', 'test'
+}
+
+// Copies the production bundle into the Spring Boot static resources so one
+// process serves both the API and the blotter.
+tasks.register('copyToService', Copy) {
+    onlyIf { packageJson.exists() }
+    dependsOn 'npmBuild'
+    from file('dist')
+    into serviceStaticDir
 }
 
 tasks.register('build') {
-    dependsOn 'npmBuild'
+    dependsOn 'npmBuild', 'copyToService'
 }

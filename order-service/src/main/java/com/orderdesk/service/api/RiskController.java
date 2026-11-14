@@ -12,6 +12,7 @@ import com.orderdesk.service.persistence.RiskLimitRepository;
 import com.orderdesk.service.risk.RiskLimitService;
 import com.orderdesk.service.risk.RiskRejectRegistry;
 import com.orderdesk.service.risk.RiskService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,14 +28,17 @@ public class RiskController {
     private final KillSwitchService killSwitch;
     private final RiskRejectRegistry rejects;
     private final RiskService riskService;
+    private final ApplicationEventPublisher events;
 
     public RiskController(RiskLimitService limits, RiskLimitRepository limitRepository,
-                          KillSwitchService killSwitch, RiskRejectRegistry rejects, RiskService riskService) {
+                          KillSwitchService killSwitch, RiskRejectRegistry rejects, RiskService riskService,
+                          ApplicationEventPublisher events) {
         this.limits = limits;
         this.limitRepository = limitRepository;
         this.killSwitch = killSwitch;
         this.rejects = rejects;
         this.riskService = riskService;
+        this.events = events;
     }
 
     @GetMapping("/limits")
@@ -56,16 +60,20 @@ public class RiskController {
             throw new IllegalArgumentException("enabled is required");
         }
         String scope = body.scope() == null ? "GLOBAL" : body.scope().toUpperCase(Locale.ROOT);
+        KillSwitchService.KillSwitchState state;
         if ("GLOBAL".equals(scope)) {
-            return killSwitch.setGlobal(body.enabled());
-        }
-        if ("ACCOUNT".equals(scope)) {
+            state = killSwitch.setGlobal(body.enabled());
+        } else if ("ACCOUNT".equals(scope)) {
             if (body.account() == null || body.account().isBlank()) {
                 throw new IllegalArgumentException("account is required for ACCOUNT scope");
             }
-            return killSwitch.setAccount(body.account(), body.enabled());
+            state = killSwitch.setAccount(body.account(), body.enabled());
+        } else {
+            throw new IllegalArgumentException("scope must be GLOBAL or ACCOUNT");
         }
-        throw new IllegalArgumentException("scope must be GLOBAL or ACCOUNT");
+        events.publishEvent(new KillSwitchChangedEvent(state,
+                body.actor() == null ? "ui:risk" : body.actor(), java.time.Instant.now()));
+        return state;
     }
 
     @GetMapping("/rejects")

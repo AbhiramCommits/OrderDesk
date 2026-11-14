@@ -13,6 +13,7 @@ results/*.tmp
 .vscode/
 blotter-ui/node_modules/
 blotter-ui/dist/
+order-service/src/main/resources/static/
 blotter-ui/coverage/
 blotter-ui/.vite/
 .env

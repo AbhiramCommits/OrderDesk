@@ -31,6 +31,12 @@ springBoot {
     buildInfo()
 }
 
+tasks.named('processResources') {
+    if (project(':blotter-ui').file('package.json').exists()) {
+        dependsOn ':blotter-ui:copyToService'
+    }
+}
+
 tasks.named('bootJar') {
     archiveFileName = 'orderdesk-service.jar'
 }
