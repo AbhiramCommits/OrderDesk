@@ -95,6 +95,8 @@ tasks.register('writeTestSummary') {
         def uiTests = 0
         def uiJson = file('results/ui-tests.json')
         if (uiJson.exists()) {
+            // vitest writes absolute test file names; keep them relative to the repo.
+            uiJson.text = uiJson.text.replace("${projectDir}/", '')
             def ui = new groovy.json.JsonSlurper().parse(uiJson)
             uiTests = (ui.numTotalTests ?: 0) as int
             def uiFailed = (ui.numFailedTests ?: 0) as int
